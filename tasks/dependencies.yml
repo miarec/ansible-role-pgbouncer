@@ -40,10 +40,16 @@
 - name: Add PgBouncer apt repository | Debian
   when: ansible_facts['os_family'] == "Debian"
   block:
-    - name: Make sure the CA certificates are available | Debian
+    # The apt_repository module needs apt-key or gpg. Ubuntu 26.04 has no
+    # apt-key, and minimal installations don't include gpg.
+    - name: Make sure the CA certificates and gpg are available | Debian
       apt:
-        pkg: ca-certificates
+        pkg:
+          - ca-certificates
+          - gpg
         state: present
+        update_cache: true
+        cache_valid_time: 3600
 
     - name: Add PgBouncer apt-key | Debian
       get_url:
@@ -51,6 +57,12 @@
         dest: "/etc/apt/trusted.gpg.d/{{ pgbouncer_apt_key_id }}.asc"
         mode: '0644'
         force: true
+        # get_url's default, 10 s, can be too short for a slow TLS handshake.
+        timeout: 30
+      register: _pgbouncer_apt_key
+      until: _pgbouncer_apt_key is succeeded
+      retries: 3
+      delay: 10
 
     - name: Add PgBouncer apt repository | Debian
       apt_repository:
