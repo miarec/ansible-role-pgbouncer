@@ -57,6 +57,12 @@
         dest: "/etc/apt/trusted.gpg.d/{{ pgbouncer_apt_key_id }}.asc"
         mode: '0644'
         force: true
+        # get_url's default, 10 s, can be too short for a slow TLS handshake.
+        timeout: 30
+      register: _pgbouncer_apt_key
+      until: _pgbouncer_apt_key is succeeded
+      retries: 3
+      delay: 10
 
     - name: Add PgBouncer apt repository | Debian
       apt_repository:
